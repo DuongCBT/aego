@@ -1,0 +1,65 @@
+# AEGO local development stack: PostgreSQL (with pgvector), MongoDB, Redis.
+# Matches the defaults in be/.env.example.
+#
+# Usage (from repo root):
+#   docker compose -f docker/docker-compose.yml up -d
+#   cd be && alembic upgrade head                 # PostgreSQL schema (V1-V7)
+#   python scripts/bootstrap_admin.py --email admin@example.com  # first admin
+#
+# MongoDB collections/validators are created automatically on first boot via
+# the mounted init_collections.js (docker-entrypoint-initdb.d).
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16   # stock postgres:16 lacks the vector extension (V6)
+    container_name: aego-postgres
+    environment:
+      POSTGRES_USER: aego
+      POSTGRES_PASSWORD: aego
+      POSTGRES_DB: aego
+    ports:
+      - "5432:5432"
+    volumes:
+      - aego_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U aego -d aego"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  mongodb:
+    image: mongo:7
+    container_name: aego-mongodb
+    environment:
+      MONGO_INITDB_DATABASE: aego
+    ports:
+      - "27017:27017"
+    volumes:
+      - aego_mongo_data:/data/db
+      - ../be/infrastructure/database/migrations/mongodb/init_collections.js:/docker-entrypoint-initdb.d/init_collections.js:ro
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.runCommand({ ping: 1 }).ok"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: aego-redis
+    # AOF persistence per docs/05-database/08-redis-design.md (auth keys must
+    # survive restarts); single instance covers both logical DBs in development.
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - aego_redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  aego_pg_data:
+  aego_mongo_data:
+  aego_redis_data:

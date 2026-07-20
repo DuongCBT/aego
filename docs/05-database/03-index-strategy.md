@@ -1,0 +1,530 @@
+# Index Strategy
+
+# 1. Purpose
+
+This document defines the indexing strategy for AEGO.
+
+The objectives are:
+
+- Fast query performance
+- Efficient filtering
+- Optimized sorting
+- Scalable pagination
+- High write performance
+- Minimal storage overhead
+
+AEGO uses a Polyglot Persistence architecture.
+
+Index strategies differ between PostgreSQL and MongoDB based on access patterns.
+
+---
+
+# 2. Design Principles
+
+Indexes should support actual query patterns rather than every column.
+
+General principles:
+
+- Index frequently searched fields
+- Prefer composite indexes over multiple single-column indexes
+- Avoid unnecessary indexes
+- Minimize write amplification
+- Review unused indexes periodically
+- Optimize for read-heavy workloads
+
+---
+
+# 3. PostgreSQL Index Strategy
+
+PostgreSQL stores structured relational data.
+
+Typical operations include:
+
+- Filtering
+- Sorting
+- Joins
+- Pagination
+- Reporting
+
+---
+
+# 4. Primary Keys
+
+Every table uses a UUID primary key.
+
+Example
+
+```
+PRIMARY KEY (id)
+```
+
+Primary keys automatically create a B-Tree index.
+
+---
+
+# 5. Foreign Keys
+
+Every foreign key should have an index.
+
+Examples
+
+```
+workspace_id
+
+policy_id
+
+created_by
+
+user_id
+
+framework_id
+```
+
+Reason
+
+Foreign key lookups occur frequently.
+
+---
+
+# 6. Unique Indexes
+
+Unique indexes enforce business constraints.
+
+Examples
+
+Workspace
+
+```
+name
+```
+
+User
+
+```
+email
+```
+
+Role
+
+```
+name
+```
+
+Permission
+
+```
+code
+```
+
+Compliance Framework
+
+```
+code
+```
+
+---
+
+# 7. Composite Indexes
+
+Composite indexes should match common filtering patterns.
+
+Example
+
+Policy
+
+```
+(workspace_id, status)
+```
+
+Supports
+
+```
+All active policies in workspace
+```
+
+---
+
+Policy Version
+
+```
+(policy_id, version_number DESC)
+```
+
+Supports
+
+```
+Latest version lookup
+```
+
+---
+
+Audit Log
+
+```
+(user_id, created_at DESC)
+```
+
+Supports
+
+```
+User activity history
+```
+
+---
+
+Compliance
+
+```
+(framework_id, article_number)
+```
+
+Supports
+
+```
+Article lookup
+```
+
+---
+
+# 8. Search Indexes
+
+Policy
+
+```
+(workspace_id, name)
+```
+
+Supports
+
+- Search by name
+- Auto complete
+- Prefix matching
+
+---
+
+User
+
+```
+(workspace_id, full_name)
+```
+
+Supports
+
+- User search
+- Assignment
+
+---
+
+# 9. Pagination Indexes
+
+Pagination should always use indexed fields.
+
+Preferred
+
+```
+created_at DESC
+```
+
+or
+
+```
+id DESC
+```
+
+Avoid
+
+OFFSET on large datasets without supporting indexes.
+
+---
+
+# 10. Audit Indexes
+
+Audit Log requires optimized time-based queries.
+
+Indexes
+
+```
+(created_at DESC)
+
+(entity_type, entity_id)
+
+(action)
+
+(user_id, created_at DESC)
+```
+
+Supports
+
+- Timeline
+- Investigation
+- Compliance reports
+
+---
+
+# 11. Compliance Indexes
+
+ComplianceArticle
+
+```
+(framework_id)
+
+(article_number)
+```
+
+PolicyCompliance
+
+```
+(policy_version_id)
+
+(compliance_article_id)
+
+(status)
+```
+
+---
+
+# 12. JSONB Indexes
+
+Small JSONB columns may use GIN indexes.
+
+Examples
+
+```
+audit_log.detail
+
+workspace.settings
+
+user.preferences
+```
+
+Use GIN only when JSON fields are queried frequently.
+
+---
+
+# 13. Full Text Search
+
+If PostgreSQL full-text search is enabled,
+
+Create GIN indexes for:
+
+Policy Description
+
+Compliance Article
+
+Recommendation
+
+Otherwise, use an external search engine.
+
+---
+
+# 14. MongoDB Index Strategy
+
+MongoDB stores document-oriented data.
+
+Examples
+
+- Builder Graph
+- Policy JSON
+- AI Conversation
+- AI Suggestions
+- Prompt History
+
+Indexes are optimized for document retrieval.
+
+---
+
+# 15. Policy Document Collection
+
+Indexes
+
+```
+policyVersionId
+
+workspaceId
+
+createdAt
+```
+
+Supports
+
+- Load Builder
+- Load Policy Version
+- Recent documents
+
+---
+
+# 16. Builder Collection
+
+Indexes
+
+```
+policyVersionId
+
+updatedAt
+```
+
+Builder is almost always loaded by Policy Version.
+
+No additional indexes should be created.
+
+---
+
+# 17. AI Conversation Collection
+
+Indexes
+
+```
+userId
+
+workspaceId
+
+createdAt DESC
+```
+
+Supports
+
+- Chat history
+- Recent conversations
+
+---
+
+# 18. AI Suggestion Collection
+
+Indexes
+
+```
+policyVersionId
+
+suggestionType
+
+createdAt
+```
+
+Supports
+
+- Policy recommendations
+- Suggestion history
+
+---
+
+# 19. TTL Indexes
+
+Temporary collections may use TTL indexes.
+
+Examples
+
+AI Cache
+
+Temporary Prompt Context
+
+Draft Sessions
+
+Expired documents are removed automatically.
+
+Persistent business documents must never use TTL indexes.
+
+---
+
+# 20. Text Search
+
+MongoDB text indexes may be used for
+
+AI Conversations
+
+Prompt History
+
+Policy Drafts
+
+Only when full document search is required.
+
+---
+
+# 21. Index Naming Convention
+
+Use descriptive names.
+
+Examples
+
+```
+idx_policy_workspace_status
+
+idx_policy_version_latest
+
+idx_user_email
+
+idx_audit_created_at
+
+idx_ai_conversation_workspace
+
+idx_builder_policy_version
+```
+
+Avoid autogenerated names.
+
+---
+
+# 22. Index Maintenance
+
+Indexes should be reviewed periodically.
+
+Check for:
+
+- Unused indexes
+- Duplicate indexes
+- Large indexes
+- Slow queries
+- Sequential scans
+
+Database statistics should guide optimization.
+
+---
+
+# 23. Query Optimization Rules
+
+Always:
+
+- Filter using indexed columns
+- Sort using indexed columns
+- Limit returned rows
+- Avoid SELECT *
+- Use pagination
+- Minimize joins
+
+Avoid:
+
+- Full table scans
+- Large OFFSET values
+- Unbounded queries
+
+---
+
+# 24. Monitoring
+
+Monitor:
+
+- Slow queries
+- Index hit ratio
+- Sequential scans
+- Cache hit ratio
+- Index size
+- Write latency
+
+Indexes should evolve with application usage.
+
+---
+
+# 25. Future Improvements
+
+As AEGO grows, additional indexing technologies may be introduced.
+
+Examples
+
+- PostgreSQL Partial Indexes
+- Covering Indexes
+- BRIN Indexes for large audit tables
+- Partitioned indexes
+- MongoDB Compound Indexes
+- Atlas Search
+- Elasticsearch / OpenSearch integration
+
+Index strategy should always be driven by production query patterns rather than assumptions.

@@ -1,0 +1,6 @@
+{
+  "name": "AI DLP Policy Governance Platform",
+  "description": "Interactive SaaS prototype for Compliance Officers and Security Engineers to create, review, govern, and export AI-driven enterprise Data Loss Prevention (DLP) policies.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

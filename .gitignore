@@ -1,0 +1,41 @@
+# Root-level .gitignore for the AEGO monorepo.
+# be/ and fe/ each have their own .gitignore for stack-specific artifacts
+# (.venv, node_modules, etc.) - this one covers patterns that can show up
+# anywhere in the tree, plus secrets and editor/OS clutter.
+
+# Environment / secrets
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Node
+node_modules/
+dist/
+build/
+
+# Editors / IDEs
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Logs
+*.log
+logs/
+
+# Claude Code local settings (machine-specific, not shared)
+.claude/settings.local.json
